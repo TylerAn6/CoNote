@@ -1,0 +1,11 @@
+{
+  "name": "@conote/rpp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lossless reader/writer for REAPER project files",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

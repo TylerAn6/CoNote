@@ -1,0 +1,86 @@
+desc: CoNote Draft Synth (deterministic polyphonic draft instrument)
+//tags: instrument synthesizer generator
+//author: CoNote
+// Sample-accurate, dependency-free draft instrument so the agent can render
+// MIDI to audio quickly and deterministically without third-party VSTi.
+
+in_pin:none
+out_pin:left
+out_pin:right
+
+slider1:0.25<0,1,0.01>Gain
+slider2:0.004<0.001,0.2,0.001>Attack (s)
+slider3:0.12<0.01,2,0.01>Release (s)
+slider4:0<0,2,1{Triangle,Saw,Sine}>Waveform
+
+@init
+MAXV = 32;
+// voice state arrays (32 slots each)
+vnote = 0; vphase = 32; vinc = 64; vvel = 96; venv = 128; vstate = 160; vch = 192;
+// per-block event queue (max 1024 events / block)
+qofs = 1024; qm1 = 2048; qm2 = 3072; qm3 = 4096;
+memset(0, 0, 5120);
+
+function note_on(ch, note, vel) local(i, found) (
+  i = 0; found = -1;
+  while (i < MAXV && found < 0) ( vstate[i] == 0 ? found = i; i += 1; );
+  found < 0 ? found = 0; // steal the first voice when all are busy
+  vnote[found] = note; vch[found] = ch; vphase[found] = 0;
+  vinc[found] = 440 * 2 ^ ((note - 69) / 12) / srate;
+  vvel[found] = vel / 127; venv[found] = 0; vstate[found] = 1;
+);
+
+function note_off(ch, note) local(i) (
+  i = 0;
+  loop(MAXV, (vstate[i] == 1 && vnote[i] == note && vch[i] == ch) ? vstate[i] = 2; i += 1; );
+);
+
+function all_off() local(i) ( i = 0; loop(MAXV, vstate[i] ? vstate[i] = 2; i += 1; ); );
+
+function handle(m1, m2, m3) local(st, ch) (
+  st = m1 & 0xF0; ch = m1 & 0x0F;
+  (st == 0x90 && m3 > 0) ? note_on(ch, m2, m3) :
+  (st == 0x80 || st == 0x90) ? note_off(ch, m2) :
+  (st == 0xB0 && (m2 == 120 || m2 == 123)) ? all_off();
+);
+
+@slider
+gain = slider1;
+att = 1 / (max(slider2, 0.0001) * srate);
+rel = 1 / (max(slider3, 0.0001) * srate);
+wave = slider4;
+
+@block
+qcount = 0; qpos = 0; scnt = 0;
+while (midirecv(ofs, m1, m2, m3)) (
+  qcount < 1024 ? (
+    qofs[qcount] = ofs; qm1[qcount] = m1; qm2[qcount] = m2; qm3[qcount] = m3;
+    qcount += 1;
+  );
+  midisend(ofs, m1, m2, m3);
+);
+
+@sample
+while (qpos < qcount && qofs[qpos] <= scnt) (
+  handle(qm1[qpos], qm2[qpos], qm3[qpos]);
+  qpos += 1;
+);
+out = 0; i = 0;
+loop(MAXV,
+  vstate[i] ? (
+    vstate[i] == 1 ? (
+      venv[i] = min(1, venv[i] + att);
+    ) : (
+      venv[i] -= rel;
+      venv[i] <= 0 ? ( venv[i] = 0; vstate[i] = 0; );
+    );
+    p = vphase[i];
+    w = wave == 0 ? (p < 0.5 ? 4 * p - 1 : 3 - 4 * p) : wave == 1 ? 2 * p - 1 : sin(2 * $pi * p);
+    out += w * venv[i] * vvel[i];
+    p += vinc[i]; p >= 1 ? p -= 1;
+    vphase[i] = p;
+  );
+  i += 1;
+);
+spl0 = spl1 = out * gain;
+scnt += 1;

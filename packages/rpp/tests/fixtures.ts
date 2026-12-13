@@ -1,0 +1,43 @@
+// Shared fixtures for the .rpp tests.
+
+/** A two-track project: a MIDI pad and a MIDI bass, 8 bars at 120 bpm. */
+export function fixtureRpp(): string {
+  return [
+    '<REAPER_PROJECT 0.1 "7.86/macOS-arm64" 0',
+    '  TEMPO 120 4 4',
+    '  SAMPLERATE 48000 1 0',
+    '  <TRACK',
+    '    NAME "Pad"',
+    '    <ITEM',
+    '      POSITION 0',
+    '      LENGTH 16',
+    '      NAME "Pad"',
+    '      <SOURCE MIDI',
+    '        HASDATA 1 960 QN',
+    '        E 0 90 3c 46',
+    '        E 0 90 40 46',
+    '        E 0 90 43 46',
+    '        E 7680 80 3c 00',
+    '        E 0 80 40 00',
+    '        E 0 80 43 00',
+    '        E 0 b0 7b 00',
+    '      >',
+    '    >',
+    '  >',
+    '  <TRACK',
+    '    NAME "Bass"',
+    '    <ITEM',
+    '      POSITION 0',
+    '      LENGTH 16',
+    '      <SOURCE MIDI',
+    '        HASDATA 1 960 QN',
+    '        E 0 90 24 5a',
+    '        E 960 80 24 00',
+    '        E 0 b0 7b 00',
+    '      >',
+    '    >',
+    '  >',
+    '>',
+    '',
+  ].join('\n');
+}

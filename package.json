@@ -1,0 +1,23 @@
+{
+  "name": "conote",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Agent-native music co-writing inside REAPER, powered by the iKi agent harness",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"packages/*/tests/*.test.ts\"",
+    "conote": "node src/cli.ts",
+    "mcp": "node src/mcp.ts",
+    "reaper:install": "node scripts/install-reaper.ts",
+    "p0": "npm run p0:amr:audio && npm run p0:render:shadow",
+    "p0:amr": "node spikes/p0/amr_roundtrip.ts",
+    "p0:amr:audio": "node spikes/p0/amr_roundtrip.ts --render",
+    "p0:render": "node spikes/p0/render_speed.ts",
+    "p0:render:shadow": "node spikes/p0/render_speed.ts --sizes 1,32 --repeat 1 --concurrent",
+    "p0:listen": "node spikes/p0/listen.ts",
+    "p1:takes": "node spikes/p1/takes.ts"
+  }
+}

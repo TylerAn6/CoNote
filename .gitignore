@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+spikes/**/out/
+*.rpp-bak
+*.reapeaks
+
+# Agent scratch space, not part of the project
+.workbuddy-ai/
+*.log

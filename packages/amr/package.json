@@ -1,0 +1,11 @@
+{
+  "name": "@conote/amr",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AMR (Agent Music Representation): lossless text score over REAPER MIDI",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
