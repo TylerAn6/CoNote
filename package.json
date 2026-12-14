@@ -18,6 +18,7 @@
     "p0:render": "node spikes/p0/render_speed.ts",
     "p0:render:shadow": "node spikes/p0/render_speed.ts --sizes 1,32 --repeat 1 --concurrent",
     "p0:listen": "node spikes/p0/listen.ts",
+    "p0:listen:codex": "node spikes/p0/listen_codex.ts",
     "p1:takes": "node spikes/p1/takes.ts"
   }
 }
