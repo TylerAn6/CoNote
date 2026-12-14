@@ -80,8 +80,7 @@ CoNote 的初衷源于自学 DTM 的真实痛点：看教程没有工程文件�
    - [`docs/pi-ai-audio-plugin.md`](docs/pi-ai-audio-plugin.md)（`@iki/llm-pi-ai-audio` 零 fork 插件规格与双通道协议）
    - [`docs/llm-strategy.md`](docs/llm-strategy.md)（三层执行策略与 Token/KV-cache 预算）
    - [`ROADMAP.md`](ROADMAP.md)（你的 Workstream 验收标准）
-2. **透明署名，人类负全责**：
-   - 在 PR 描述中注明协助你的 Agent / 模型名称（例如 `Assisted by: Codex / GPT-6.3` 或 `Assisted by: Claude`）。
+2. **人类负全责**：
    - **人类作者必须逐行理解、亲自验证并完全拥有提交的每一行代码。** 请勿直接倾倒未经阅读、未跑测试或编造结果的"AI Slop PR"。
 3. **诚实汇报验证范围**：
    - 在 PR 中明确列出哪些命令在你本机**真实运行并通过**，哪些部分因为缺少 REAPER 或缺少 API Key 而**未运行/仅走单测 mock**。诚实标注未验证项永远受欢迎，隐瞒或造假会被直接关闭。
