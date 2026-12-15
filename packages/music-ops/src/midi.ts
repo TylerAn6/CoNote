@@ -6,8 +6,8 @@ import {
 } from '../../amr/src/midi.ts';
 import { itemFromMidiChunk, pairNotes, type Item, type Note } from '../../amr/src/score.ts';
 
-/** Resolve an AMR note to its two source events, including unisons at the same tick. */
-function indexEvents(events: MidiEvent[]) {
+/** Renumber in stable stream order so pairing and serialization agree on unisons. */
+function reindexEvents(events: MidiEvent[]) {
   const byTick = Map.groupBy(events, (event) => event.tick);
   for (const group of byTick.values()) group.forEach((event, i) => { event.ord = i; });
   return (note: Note) => ({
@@ -17,7 +17,28 @@ function indexEvents(events: MidiEvent[]) {
 }
 
 type DrumTransform = (item: Item) => Item;
-type ItemBounds = { id?: string; startTick?: number; lengthTick?: number };
+type ItemBounds = {
+  id?: string;
+  /** Tick scale for the item bounds, transform, grid and range. Defaults to the source PPQ. */
+  projectPpq?: number;
+  startTick?: number;
+  lengthTick?: number;
+};
+
+/** Rounding even a locked event can move it across a range boundary or merge two hits. */
+function rescaleTicks(events: MidiEvent[], from: number, to: number) {
+  if (!Number.isSafeInteger(from) || from < 1 || !Number.isSafeInteger(to) || to < 1) {
+    throw new RangeError('source and project PPQ must be positive integers');
+  }
+  if (from === to) return;
+  for (const event of events) {
+    const numerator = event.tick * to;
+    if (!Number.isSafeInteger(numerator) || numerator % from !== 0) {
+      throw new RangeError(`cannot convert tick ${event.tick} exactly from ${from} to ${to} PPQ`);
+    }
+    event.tick = numerator / from;
+  }
+}
 
 /**
  * Run one or several pure drum transforms on a REAPER MIDI source. The callback
@@ -40,11 +61,12 @@ export function editDrumMidi(
 /**
  * The bridge tags selected and muted events e, Em or em. Keep each tag on
  * its event even when a timing edit changes the order of the event stream.
+ * Supply the take's sourcePpq because bridge event lines omit HASDATA.
  */
 export function editDrumMidiLines(
   midiLines: readonly string[],
   transform: DrumTransform,
-  options: ItemBounds = {},
+  options: ItemBounds & { sourcePpq?: number } = {},
 ): string[] {
   const tags: string[] = [];
   const lines = midiLines.map((line) => {
@@ -54,17 +76,23 @@ export function editDrumMidiLines(
     return 'E ' + row[2];
   });
   const chunk = parseMidiChunk(lines.join('\n'));
+  chunk.ppq = options.sourcePpq ?? chunk.ppq;
   const tagFor = new Map(chunk.events.map((event, i) => [event, tags[i]]));
-  editEvents(chunk, transform, options);
+  if (!editEvents(chunk, transform, options)) return [...midiLines];
   return emitMidiChunk(chunk).split('\n').slice(2, -1)
     .map((line, i) => tagFor.get(chunk.events[i])! + line.slice(1));
 }
 
 /** The caller owns the working copy. Keep event identity stable for flags and pairing. */
-function editEvents(chunk: MidiChunk, transform: DrumTransform, options: ItemBounds): void {
+function editEvents(chunk: MidiChunk, transform: DrumTransform, options: ItemBounds): boolean {
+  if (chunk.events.some((e, i, events) => i > 0 && e.tick < events[i - 1].tick)) {
+    throw new RangeError('unsorted MIDI events would be reordered on serialization');
+  }
   chunk.events = sortEvents(chunk.events);
   const { events } = chunk;
-  const original = indexEvents(events);
+  const projectPpq = options.projectPpq ?? chunk.ppq;
+  rescaleTicks(events, chunk.ppq, projectPpq);
+  const original = reindexEvents(events);
   const tail = events.at(-1);
   let lengthTick = options.lengthTick ?? 0;
   if (tail && isAllNotesOff(tail) && tail.tick > 0) {
@@ -77,6 +105,7 @@ function editEvents(chunk: MidiChunk, transform: DrumTransform, options: ItemBou
   });
   const edited = transform(structuredClone(item));
   if (edited.notes.length !== item.notes.length) throw new Error('drum edits must preserve the note count');
+  let changed = false;
   const pairs = new Map<MidiEvent, MidiEvent>();
   const notes = item.notes.map((note, i) => {
     const { tick, vel } = edited.notes[i];
@@ -85,6 +114,7 @@ function editEvents(chunk: MidiChunk, transform: DrumTransform, options: ItemBou
     }
     const { on, off } = original(note);
     pairs.set(on, off);
+    changed ||= tick !== note.tick || vel !== note.vel;
     on.tick = tick;
     on.bytes[2] = vel;
     off.tick = tick + note.dur;
@@ -97,11 +127,13 @@ function editEvents(chunk: MidiChunk, transform: DrumTransform, options: ItemBou
   // Stable ordering retains untouched events at each tick. Refuse an edit if a
   // moved hit would steal a locked note-off on the same pitch and channel.
   events.sort((a, b) => a.tick - b.tick);
-  const current = indexEvents(events);
+  rescaleTicks(events, projectPpq, chunk.ppq);
+  const current = reindexEvents(events);
   const reparsed = pairNotes(events).notes;
   const samePairs = reparsed.length === pairs.size && reparsed.every((note) => {
     const { on, off } = current(note);
     return pairs.get(on) === off;
   });
   if (!samePairs) throw new Error('drum edit would change MIDI note pairing');
+  return changed;
 }
