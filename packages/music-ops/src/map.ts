@@ -40,6 +40,7 @@ function pieceFor(name: string): DrumPiece {
  * An explicit blank or unfamiliar label masks defaults to keep edits in scope.
  */
 export function parseMidiNoteNames(text: string): DrumMap {
+  // String.trim() also strips U+FEFF when a UTF-8 BOM precedes the first pitch.
   const lines = text.split('\n').map((line) => line.trim());
   const start = lines.findIndex((line) => /^<MIDINOTENAMES\b/i.test(line));
   const rpp = start >= 0;
