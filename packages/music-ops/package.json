@@ -1,0 +1,11 @@
+{
+  "name": "@conote/music-ops",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drum views, deterministic edits and playability checks over AMR",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
