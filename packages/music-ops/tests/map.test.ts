@@ -45,6 +45,12 @@ test('text maps accept multi-word labels, ignore comments and CCs, and keep unkn
   );
 });
 
+test('a UTF-8 BOM before the first pitch preserves the custom mapping over GM', () => {
+  const map = parseMidiNoteNames('\uFEFF36 Snare\r\n38 Kick\r\n');
+  assert.equal(map(36, 9), 'snare');
+  assert.equal(map(38, 9), 'kick');
+});
+
 test('without note names, numeric rows elsewhere in a track never override GM', () => {
   assert.equal(parseMidiNoteNames('<TRACK\n  36 Ride\n>')(36), 'kick');
   assert.equal(parseMidiNoteNames('')(38), 'snare');
